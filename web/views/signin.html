@@ -1,0 +1,20 @@
+{{define "title"}}<title>Sign in · VaelJS Todo</title>{{end}}
+{{define "content"}}
+<section class="card auth-card">
+  <h1>Sign in</h1>
+  <p class="muted">Sessions use HS256 JWTs signed with <code>npm:jose</code> and stored in an <code>HttpOnly</code> cookie.</p>
+  <form method="post" action="/signin" class="stack">
+    <label>
+      <span>Username</span>
+      <input type="text" name="username" value="{{.username}}" required autocomplete="username" placeholder="alice">
+    </label>
+    <label>
+      <span>Password</span>
+      <input type="password" name="password" required autocomplete="current-password">
+    </label>
+    <button type="submit" class="btn btn-primary">Sign in</button>
+  </form>
+  <p class="auth-switch">Need an account? <a href="/register">Register</a>.</p>
+</section>
+{{end}}
+{{template "layout" .}}

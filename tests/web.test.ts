@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { deriveEncryptionKey, ENCRYPTED_PREFIX } from "../shared/crypto.ts";
 import type { Todo, User } from "../shared/schema.ts";
 import { createApp } from "../web/app.ts";
-import { openAppDb, WebStore } from "../web/db.ts";
+import { openAppDb, WebStore } from "../web/db/index.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR = join(dirname(HERE), "web", "public");

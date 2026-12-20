@@ -1,0 +1,25 @@
+{{define "title"}}<title>Todos · VaelJS Todo</title>{{end}}
+{{define "content"}}
+<section class="card">
+  <div class="section-head">
+    <h1>{{.user.username}}'s Todos</h1>
+    <span class="muted">{{.totalCount}} shown</span>
+  </div>
+  <form method="post" action="/todos" class="todo-form">
+    <input type="text" name="title" placeholder="Add a todo..." required maxlength="200" autocomplete="off">
+    <input type="text" name="note" placeholder="Optional private note (AES-256-GCM encrypted in SQLite)" maxlength="2000" autocomplete="off">
+    <button type="submit" class="btn btn-primary">Add</button>
+  </form>
+  <nav class="filters" aria-label="Filter todos">
+    {{range .filters}}<a href="/?status={{.value}}" class="filter-link{{if .active}} active{{end}}">{{.label | title}}</a>{{end}}
+  </nav>
+  {{if .todos}}
+    <ul class="todo-list">
+      {{range .todos}}{{template "todo_item" .}}{{end}}
+    </ul>
+  {{else}}
+    <p class="empty-state">No {{.filter}} todos yet.</p>
+  {{end}}
+</section>
+{{end}}
+{{template "layout" .}}

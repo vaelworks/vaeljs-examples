@@ -1,0 +1,38 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {{block "title" .}}<title>VaelJS Todo</title>{{end}}
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">VaelJS Todo</a>
+      <nav class="nav">
+        {{if .user}}
+          <span class="user-badge">{{.user.username}}{{with .user.email}} ({{.}}){{end}}</span>
+          <a href="/">Todos</a>
+          <a href="/account/password">Password</a>
+          <form method="post" action="/signout" class="inline-form">
+            <button type="submit" class="btn-link">Sign out</button>
+          </form>
+        {{else}}
+          <a href="/signin">Sign in</a>
+          <a href="/register">Register</a>
+        {{end}}
+      </nav>
+    </div>
+  </header>
+  <main class="container">
+    {{with (.flash | default "" | trim)}}
+      <div class="alert alert-ok" role="status">{{.}}</div>
+    {{end}}
+    {{with (.error | default "" | trim)}}
+      <div class="alert alert-err" role="alert">{{.}}</div>
+    {{end}}
+    {{block "content" .}}{{end}}
+  </main>
+</body>
+</html>{{end}}

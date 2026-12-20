@@ -1,0 +1,19 @@
+<li class="todo-item{{if .done}} is-done{{end}}">
+  <div class="todo-main">
+    <div class="todo-heading">
+      <span class="status-tag">{{if .done}}DONE{{else}}OPEN{{end}}</span>
+      <span class="todo-title">{{.title | trim}}</span>
+    </div>
+    {{with .note}}
+      <p class="todo-note"><span class="lock-tag">encrypted</span> {{.}}</p>
+    {{end}}
+  </div>
+  <div class="todo-actions">
+    <form method="post" action="/todos/{{.id}}/toggle">
+      <button type="submit" class="btn btn-secondary">{{if .done}}Reopen{{else}}Done{{end}}</button>
+    </form>
+    <form method="post" action="/todos/{{.id}}/delete">
+      <button type="submit" class="btn btn-danger">Delete</button>
+    </form>
+  </div>
+</li>

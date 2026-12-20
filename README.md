@@ -83,17 +83,41 @@ vael.jsonc          # Project manifest, npm:jose import map, and tasks
 vael.lock           # Pinned lockfile for jose
 shared/
   crypto.ts         # vael:crypto bcrypt + BLAKE3 KDF + NEO1 AES-256-GCM helpers
+  env.ts            # .env loader & shared app config (vael:dotenv + vael:os/env)
   jwt.ts            # npm:jose HS256 JWT sign & verify
-  schema.ts         # Shared SQLite schema, AAD builders, and validation
+  schema.ts         # Shared SQLite schema, domain types, and AAD builders
+  validation.ts     # Input validators (username, password, todo fields)
 web/
-  main.ts           # HTTP server entrypoint (vael:http + vael:dotenv + vael:os/env)
-  app.ts            # ServeMux routes: SSR views + /api/* JSON endpoints
-  db.ts             # vael:db async SQLite store
-  templates.ts      # vael:template gotmpl + Sprig HTML views
+  main.ts           # Thin HTTP server entrypoint (vael:http serve + graceful shutdown)
+  app.ts            # ServeMux middleware, static assets, and route wiring
+  context.ts        # Shared AppContext + JWT user resolution helpers
+  cookies.ts        # Signed flash cookie & HttpOnly JWT cookie helpers
+  db/
+    index.ts        # vael:db openSqlite + WebStore facade
+    users.ts        # User repository (register, authenticate, password change, revoke)
+    todos.ts        # Todo repository (CRUD + AES-256-GCM encrypted notes)
+  routes/
+    auth.ts         # SSR routes: /register, /signin, /signout, /account/password
+    todos.ts        # SSR routes: /, /todos, /todos/{id}/toggle, /todos/{id}/delete
+    api.ts          # JSON REST API: /api/health, /api/auth/*, /api/todos/*
+  views/
+    index.ts        # Loads .html gotmpl views via vael:template + render helpers
+    layout.html     # Base layout
+    register.html   # Registration page
+    signin.html     # Sign-in page
+    password.html   # Change-password page
+    todos.html      # Todo list page
+    todo_item.html  # Todo item partial
   public/style.css  # Minimal stylesheet
 cli/
-  main.ts           # Companion CLI (vjs & vjs-lite; direct SQLite or --api mode)
+  main.ts           # Thin CLI entrypoint & mode dispatcher (vjs & vjs-lite)
+  args.ts           # Argument parser & usage help
+  format.ts         # ANSI terminal formatting (vael:ansi)
+  session.ts        # Atomic JWT session file storage (vael:fs)
   store.ts          # node:sqlite sync store sharing the same schema & encryption
+  commands/
+    local.ts        # Direct SQLite command handlers
+    api.ts          # Remote HTTP API command handlers (fetch + Bearer JWT)
 tests/
   crypto.test.ts    # vael:crypto tests (vjs & vjs-lite)
   jwt.test.ts       # npm:jose JWT tests (vjs & vjs-lite)

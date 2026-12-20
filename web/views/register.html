@@ -1,0 +1,24 @@
+{{define "title"}}<title>Register · VaelJS Todo</title>{{end}}
+{{define "content"}}
+<section class="card auth-card">
+  <h1>Create account</h1>
+  <p class="muted">Passwords are hashed with <code>vael:crypto</code> bcrypt; optional email is encrypted at rest with AES-256-GCM.</p>
+  <form method="post" action="/register" class="stack">
+    <label>
+      <span>Username</span>
+      <input type="text" name="username" value="{{.username}}" required minlength="3" maxlength="32" autocomplete="username" placeholder="alice">
+    </label>
+    <label>
+      <span>Email <span class="muted">(optional, stored encrypted)</span></span>
+      <input type="email" name="email" value="{{.email}}" autocomplete="email" placeholder="alice@example.com">
+    </label>
+    <label>
+      <span>Password <span class="muted">(min 8 chars)</span></span>
+      <input type="password" name="password" required minlength="8" maxlength="72" autocomplete="new-password">
+    </label>
+    <button type="submit" class="btn btn-primary">Register</button>
+  </form>
+  <p class="auth-switch">Already have an account? <a href="/signin">Sign in</a>.</p>
+</section>
+{{end}}
+{{template "layout" .}}
