@@ -1,0 +1,8 @@
+{
+  "name": "@vaelworks/todo-web",
+  "version": "0.1.0",
+  "exports": {
+    ".": "./app.ts",
+    "./db": "./db/index.ts"
+  }
+}

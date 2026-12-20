@@ -8,16 +8,18 @@ import {
   type ServeMux,
   unauthorized,
 } from "vael:http";
-import type { TodoPatch } from "../../shared/schema.ts";
+import type { TodoPatch } from "@vaelworks/shared/schema";
 import {
   errorMessage,
   isPlainObject,
   parseTodoFilter,
+  parseUuid,
+  validateOptionalEmail,
   validatePassword,
   validateTodoNote,
   validateTodoTitle,
   validateUsername,
-} from "../../shared/validation.ts";
+} from "@vaelworks/shared/validation";
 import {
   type AppContext,
   issueUserToken,
@@ -54,16 +56,14 @@ export function registerApiRoutes(router: ServeMux, ctx: AppContext): void {
       }
       let username: string;
       let password: string;
+      let email: string | null;
       try {
         username = validateUsername(body.username);
         password = validatePassword(body.password);
+        email = validateOptionalEmail(body.email);
       } catch (err) {
         throw badRequest(errorMessage(err), "VALIDATION_ERROR");
       }
-      const email =
-        typeof body.email === "string" && body.email.trim() !== ""
-          ? body.email.trim()
-          : null;
       const user = await ctx.store.users.register(username, password, email);
       if (!user) {
         throw conflict(`username "${username}" is already taken`, "USERNAME_TAKEN");
@@ -161,7 +161,12 @@ export function registerApiRoutes(router: ServeMux, ctx: AppContext): void {
 
     api.patch("/todos/{id}", async (req) => {
       const user = await requireApiUser(ctx, req);
-      const id = req.param("id") ?? "";
+      let id: string;
+      try {
+        id = parseUuid(req.param("id") ?? "");
+      } catch (err) {
+        throw badRequest(errorMessage(err), "INVALID_ID");
+      }
       const body = await req.json<unknown>();
       if (!isPlainObject(body)) {
         throw badRequest("request body must be a JSON object", "INVALID_BODY");
@@ -202,7 +207,12 @@ export function registerApiRoutes(router: ServeMux, ctx: AppContext): void {
 
     api.delete("/todos/{id}", async (req) => {
       const user = await requireApiUser(ctx, req);
-      const id = req.param("id") ?? "";
+      let id: string;
+      try {
+        id = parseUuid(req.param("id") ?? "");
+      } catch (err) {
+        throw badRequest(errorMessage(err), "INVALID_ID");
+      }
       const deleted = await ctx.store.todos.delete(user.id, id);
       if (!deleted) {
         throw notFound("todo not found", "TODO_NOT_FOUND");

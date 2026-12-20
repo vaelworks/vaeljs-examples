@@ -1,15 +1,22 @@
 # VaelJS Examples
 
-Showcase examples demonstrating what is built into [**VaelJS**](https://github.com/vaelworks/vaeljs) (`vjs` and `vjs-lite`):
+A [**VaelJS**](https://github.com/vaelworks/vaeljs) workspace (`vael.jsonc` `workspaces: ["packages/*"]`) demonstrating what is built into **`vjs`** and **`vjs-lite`**:
 
-1. **Go-style Todo Web App (`web/`)** — runs on `vjs` with zero web frameworks:
+1. **Shared Library (`packages/shared` -> `@vaelworks/shared`)** — imported by both `web` and `cli` via VaelJS workspace resolution:
+   - **Security-by-example input parsers (`validation/`)** built with `vael:chars`, `vael:slices`, and `vael:strings` (zero regexes, zero ReDoS):
+     - Code-point scanning over `CharSlice` / `readonlyCharSlice` rejecting NUL bytes, control chars (CRLF/log injection), lone surrogates, and Trojan Source bidirectional override characters (`U+202A..U+202E`, `U+2066..U+2069`, etc.)
+     - Custom username parser (`toLower`, ASCII-only, no consecutive dots, reserved names blocked via `vael:strings` `equalFold`)
+     - Custom zero-copy `CharSlice.slice()` email parser (local part, DNS domain labels, TLD)
+     - Password validator enforcing bcrypt's exact 72-byte UTF-8 ceiling so passwords are never silently truncated
+     - Strict canonical UUID / UUID-prefix parsers rejecting malformed path/CLI IDs before touching SQLite
+   - **Built-in cryptography (`crypto.ts`)** using `vael:crypto`: `bcryptHash`/`bcryptVerify` (sync & async), `blake3DeriveKey`, and NEO1 AES-256-GCM `encrypt`/`decrypt` with row-bound AAD (`user:<id>:email`, `user:<id>:todo:<id>:note`)
+   - **JWT (`jwt.ts`)** using `npm:jose` (`jose` pinned in `vael.lock`), working on both `vjs` and `vjs-lite`
+2. **Go-style Todo Web App (`packages/web` -> `@vaelworks/todo-web`)** — runs on `vjs` with zero web frameworks:
    - `vael:http` (`ServeMux`, middleware, static files, cookies, zero-socket `.fetch()` testing)
    - `vael:db` (`openSqlite`) for SQLite persistence
-   - `vael:template` (Go `text/template` + Sprig + `htmlEscape: true`) for server-rendered HTML views
-   - `vael:crypto` (`bcryptHashAsync` / `bcryptVerifyAsync`, `blake3DeriveKey`, and NEO1 AES-256-GCM `encrypt` / `decrypt` with row-bound AAD for encrypting user emails and todo private notes at rest)
-   - `npm:jose` (`jose` pinned in `vael.lock`) for HS256 JWT sessions (`HttpOnly` cookie for SSR views + `Authorization: Bearer` for `/api/*`)
+   - `vael:template` (Go `text/template` + Sprig + `htmlEscape: true`) loading separate `.html` views from `packages/web/views/`
    - Full auth lifecycle: **register**, **sign in**, **sign out** (revokes JWT via `token_version`), and **change password** (rotates JWT and invalidates prior sessions)
-2. **Companion Todo CLI (`cli/`)** — runs identically on **both `vjs` (V8) and `vjs-lite` (QuickJS)**:
+3. **Companion Todo CLI (`packages/cli` -> `@vaelworks/todo-cli`)** — runs identically on **both `vjs` (V8) and `vjs-lite` (QuickJS)**:
    - Uses `node:sqlite` (`DatabaseSync`), `vael:crypto`, `vael:ansi`, `vael:fs`, `vael:os/env`, `vael:dotenv`, `vael:uuid`, and `npm:jose`
    - Reads and writes the **same encrypted SQLite database** as the web app (or talks to the web server over HTTP via `--api <url>`)
    - Includes `inspect-db` to display raw `neo1:b64:...` AES-256-GCM ciphertext stored in SQLite alongside decrypted plaintext
@@ -27,7 +34,7 @@ vjs install
 ```sh
 vjs tasks web
 # or directly:
-APP_SECRET="change-me-in-production-32bytes!!" PORT=8080 vjs ./web/main.ts
+APP_SECRET="change-me-in-production-32bytes!!" PORT=8080 vjs ./packages/web/main.ts
 ```
 
 Open [http://127.0.0.1:8080](http://127.0.0.1:8080) to register, sign in, add todos with encrypted notes, change your password, and sign out.
@@ -50,79 +57,83 @@ Works identically with `vjs` or `vjs-lite`:
 
 ```sh
 # Register & create todos directly in the shared encrypted SQLite database
-vjs-lite ./cli/main.ts register alice password123 --email alice@example.com
-vjs-lite ./cli/main.ts add "Rotate prod keys" --note "Vault path: secret/prod/db"
-vjs-lite ./cli/main.ts list --show-notes
-vjs-lite ./cli/main.ts inspect-db
+vjs-lite ./packages/cli/main.ts register alice password123 --email alice@example.com
+vjs-lite ./packages/cli/main.ts add "Rotate prod keys" --note "Vault path: secret/prod/db"
+vjs-lite ./packages/cli/main.ts list --show-notes
+vjs-lite ./packages/cli/main.ts inspect-db
 
 # Auth lifecycle
-vjs-lite ./cli/main.ts whoami
-vjs-lite ./cli/main.ts passwd password123 new-password-456
-vjs-lite ./cli/main.ts signout
-vjs-lite ./cli/main.ts signin alice new-password-456
+vjs-lite ./packages/cli/main.ts whoami
+vjs-lite ./packages/cli/main.ts passwd password123 new-password-456
+vjs-lite ./packages/cli/main.ts signout
+vjs-lite ./packages/cli/main.ts signin alice new-password-456
 
 # Or talk to the running web app over HTTP with Bearer JWT:
-vjs-lite ./cli/main.ts --api http://127.0.0.1:8080 signin alice new-password-456
-vjs-lite ./cli/main.ts --api http://127.0.0.1:8080 list --show-notes
+vjs-lite ./packages/cli/main.ts --api http://127.0.0.1:8080 signin alice new-password-456
+vjs-lite ./packages/cli/main.ts --api http://127.0.0.1:8080 list --show-notes
 ```
 
 ## Run Tests
 
 ```sh
-# Full test suite on vjs (crypto, jwt, cli, web)
+# Full workspace test suite on vjs (crypto, jwt, validation, cli, web)
 vjs tasks test
 
-# Shared + CLI test suite on vjs-lite
+# Shared + validation + CLI test suite on vjs-lite
 vjs tasks test:lite
 ```
 
-## Project Layout
+## Workspace Layout
 
 ```text
-vael.jsonc          # Project manifest, npm:jose import map, and tasks
-vael.lock           # Pinned lockfile for jose
-shared/
-  crypto.ts         # vael:crypto bcrypt + BLAKE3 KDF + NEO1 AES-256-GCM helpers
-  env.ts            # .env loader & shared app config (vael:dotenv + vael:os/env)
-  jwt.ts            # npm:jose HS256 JWT sign & verify
-  schema.ts         # Shared SQLite schema, domain types, and AAD builders
-  validation.ts     # Input validators (username, password, todo fields)
-web/
-  main.ts           # Thin HTTP server entrypoint (vael:http serve + graceful shutdown)
-  app.ts            # ServeMux middleware, static assets, and route wiring
-  context.ts        # Shared AppContext + JWT user resolution helpers
-  cookies.ts        # Signed flash cookie & HttpOnly JWT cookie helpers
-  db/
-    index.ts        # vael:db openSqlite + WebStore facade
-    users.ts        # User repository (register, authenticate, password change, revoke)
-    todos.ts        # Todo repository (CRUD + AES-256-GCM encrypted notes)
-  routes/
-    auth.ts         # SSR routes: /register, /signin, /signout, /account/password
-    todos.ts        # SSR routes: /, /todos, /todos/{id}/toggle, /todos/{id}/delete
-    api.ts          # JSON REST API: /api/health, /api/auth/*, /api/todos/*
-  views/
-    index.ts        # Loads .html gotmpl views via vael:template + render helpers
-    layout.html     # Base layout
-    register.html   # Registration page
-    signin.html     # Sign-in page
-    password.html   # Change-password page
-    todos.html      # Todo list page
-    todo_item.html  # Todo item partial
-  public/style.css  # Minimal stylesheet
-cli/
-  main.ts           # Thin CLI entrypoint & mode dispatcher (vjs & vjs-lite)
-  args.ts           # Argument parser & usage help
-  format.ts         # ANSI terminal formatting (vael:ansi)
-  session.ts        # Atomic JWT session file storage (vael:fs)
-  store.ts          # node:sqlite sync store sharing the same schema & encryption
-  commands/
-    local.ts        # Direct SQLite command handlers
-    api.ts          # Remote HTTP API command handlers (fetch + Bearer JWT)
+vael.jsonc                        # Workspace root ("workspaces": ["packages/*"]), tasks, npm:jose
+vael.lock                         # Pinned lockfile for jose
+packages/
+  shared/                         # @vaelworks/shared
+    vael.jsonc                    # Subpath exports (./crypto, ./env, ./jwt, ./schema, ./validation)
+    crypto.ts                     # vael:crypto bcrypt + BLAKE3 KDF + NEO1 AES-256-GCM
+    env.ts                        # .env loader & shared config (vael:dotenv + vael:os/env)
+    jwt.ts                        # npm:jose HS256 JWT sign & verify
+    schema.ts                     # Shared SQLite schema, domain types, and AAD builders
+    validation/
+      index.ts                    # Barrel export
+      scanner.ts                  # CharSlice code-point scanner (control, NUL, bidi, surrogate checks)
+      auth.ts                     # Zero-regex username, email, and password parsers
+      todo.ts                     # Todo title/note, status filter, and UUID/prefix parsers
+  web/                            # @vaelworks/todo-web (vjs)
+    vael.jsonc
+    main.ts                       # Thin HTTP server entrypoint
+    app.ts                        # ServeMux middleware, static assets, and route wiring
+    context.ts                    # Shared AppContext + JWT user resolution helpers
+    cookies.ts                    # Signed flash cookie & HttpOnly JWT cookie helpers
+    db/
+      index.ts                    # vael:db openSqlite + WebStore facade
+      users.ts                    # User repository
+      todos.ts                    # Todo repository
+    routes/
+      auth.ts                     # SSR routes: /register, /signin, /signout, /account/password
+      todos.ts                    # SSR routes: /, /todos, /todos/{id}/toggle, /todos/{id}/delete
+      api.ts                      # JSON REST API: /api/health, /api/auth/*, /api/todos/*
+    views/
+      index.ts                    # Loads .html gotmpl views via vael:template
+      layout.html, register.html, signin.html, password.html, todos.html, todo_item.html
+    public/style.css
+  cli/                            # @vaelworks/todo-cli (vjs & vjs-lite)
+    vael.jsonc
+    main.ts                       # Thin CLI entrypoint & mode dispatcher
+    args.ts                       # Argument parser & usage help
+    format.ts                     # ANSI terminal formatting (vael:ansi)
+    session.ts                    # Atomic JWT session file storage (vael:fs)
+    store.ts                      # node:sqlite sync store sharing the same schema & encryption
+    commands/
+      local.ts                    # Direct SQLite command handlers
+      api.ts                      # Remote HTTP API command handlers (fetch + Bearer JWT)
 tests/
-  crypto.test.ts    # vael:crypto tests (vjs & vjs-lite)
-  jwt.test.ts       # npm:jose JWT tests (vjs & vjs-lite)
-  cli.test.ts       # node:sqlite store tests (vjs & vjs-lite)
-  web.test.ts       # End-to-end SSR + JSON API tests (vjs)
+  crypto.test.ts                  # vael:crypto tests (vjs & vjs-lite)
+  jwt.test.ts                     # npm:jose JWT tests (vjs & vjs-lite)
+  validation.test.ts              # Security-by-example parser tests (vjs & vjs-lite)
+  cli.test.ts                     # node:sqlite store tests (vjs & vjs-lite)
+  web.test.ts                     # End-to-end SSR + JSON API tests (vjs)
 ```
 
 ## License

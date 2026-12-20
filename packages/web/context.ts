@@ -1,7 +1,7 @@
 import { type HttpRequest, unauthorized } from "vael:http";
 import type { TemplateSet } from "vael:template";
-import { signAuthToken, verifyAuthToken } from "../shared/jwt.ts";
-import type { User } from "../shared/schema.ts";
+import { signAuthToken, verifyAuthToken } from "@vaelworks/shared/jwt";
+import type { User } from "@vaelworks/shared/schema";
 import { extractRequestToken } from "./cookies.ts";
 import type { WebStore } from "./db/index.ts";
 

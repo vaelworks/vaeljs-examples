@@ -1,6 +1,6 @@
 import assert from "vael:assert";
 import test from "vael:test";
-import { signAuthToken, verifyAuthToken } from "../shared/jwt.ts";
+import { signAuthToken, verifyAuthToken } from "@vaelworks/shared/jwt";
 
 const SECRET = "test-jwt-secret-at-least-32-bytes-long!";
 

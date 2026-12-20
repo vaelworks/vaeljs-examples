@@ -1,6 +1,6 @@
 import { type Database, openSqlite } from "vael:db";
-import { DEFAULT_BCRYPT_COST } from "../../shared/crypto.ts";
-import { SCHEMA_STATEMENTS } from "../../shared/schema.ts";
+import { DEFAULT_BCRYPT_COST } from "@vaelworks/shared/crypto";
+import { SCHEMA_STATEMENTS } from "@vaelworks/shared/schema";
 import { TodoRepository } from "./todos.ts";
 import { UserRepository } from "./users.ts";
 

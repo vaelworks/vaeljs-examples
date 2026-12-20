@@ -1,5 +1,6 @@
 import { bold, cyan, dim, green, yellow } from "vael:ansi";
-import type { Todo, User } from "../../shared/schema.ts";
+import type { Todo, User } from "@vaelworks/shared/schema";
+import { parseUuidPrefix } from "@vaelworks/shared/validation";
 import type { ParsedArgs } from "../args.ts";
 import { formatTodo, resolveTodoByPrefix } from "../format.ts";
 import { clearSession, readSession, writeSession } from "../session.ts";
@@ -195,10 +196,11 @@ export async function runApiCommand(
     }
 
     case "toggle": {
-      const [prefix] = parsed.positionals;
-      if (!prefix) {
+      const [rawPrefix] = parsed.positionals;
+      if (!rawPrefix) {
         throw new Error("Usage: toggle <id-or-prefix>");
       }
+      const prefix = parseUuidPrefix(rawPrefix);
       const token = requireToken();
       const { todos } = await apiRequest<{ todos: Todo[] }>(ctx.apiUrl, "/api/todos", {
         token,
@@ -218,10 +220,11 @@ export async function runApiCommand(
     }
 
     case "delete": {
-      const [prefix] = parsed.positionals;
-      if (!prefix) {
+      const [rawPrefix] = parsed.positionals;
+      if (!rawPrefix) {
         throw new Error("Usage: delete <id-or-prefix>");
       }
+      const prefix = parseUuidPrefix(rawPrefix);
       const token = requireToken();
       const { todos } = await apiRequest<{ todos: Todo[] }>(ctx.apiUrl, "/api/todos", {
         token,

@@ -1,13 +1,15 @@
 import { bold, cyan, dim, green, yellow } from "vael:ansi";
-import { signAuthToken, verifyAuthToken } from "../../shared/jwt.ts";
-import type { User } from "../../shared/schema.ts";
+import { signAuthToken, verifyAuthToken } from "@vaelworks/shared/jwt";
+import type { User } from "@vaelworks/shared/schema";
 import {
   parseTodoFilter,
+  parseUuidPrefix,
+  validateOptionalEmail,
   validatePassword,
   validateTodoNote,
   validateTodoTitle,
   validateUsername,
-} from "../../shared/validation.ts";
+} from "@vaelworks/shared/validation";
 import type { ParsedArgs } from "../args.ts";
 import { formatTodo, resolveTodoByPrefix } from "../format.ts";
 import { clearSession, readSession, writeSession } from "../session.ts";
@@ -56,7 +58,9 @@ export async function runLocalCommand(
         }
         const username = validateUsername(rawUsername);
         const password = validatePassword(rawPassword);
-        const email = typeof parsed.flags.email === "string" ? parsed.flags.email : null;
+        const email = validateOptionalEmail(
+          typeof parsed.flags.email === "string" ? parsed.flags.email : null,
+        );
         const user = store.registerUser(username, password, email);
         if (!user) {
           throw new Error(`Username "${username}" is already taken.`);
@@ -202,10 +206,11 @@ export async function runLocalCommand(
 
       case "toggle": {
         const user = await requireUser();
-        const [prefix] = parsed.positionals;
-        if (!prefix) {
+        const [rawPrefix] = parsed.positionals;
+        if (!rawPrefix) {
           throw new Error("Usage: toggle <id-or-prefix>");
         }
+        const prefix = parseUuidPrefix(rawPrefix);
         const target = resolveTodoByPrefix(store.listTodos(user.id, "all"), prefix);
         const updated = store.toggleTodo(user.id, target.id);
         if (!updated) {
@@ -221,10 +226,11 @@ export async function runLocalCommand(
 
       case "delete": {
         const user = await requireUser();
-        const [prefix] = parsed.positionals;
-        if (!prefix) {
+        const [rawPrefix] = parsed.positionals;
+        if (!rawPrefix) {
           throw new Error("Usage: delete <id-or-prefix>");
         }
+        const prefix = parseUuidPrefix(rawPrefix);
         const target = resolveTodoByPrefix(store.listTodos(user.id, "all"), prefix);
         store.deleteTodo(user.id, target.id);
         console.log(

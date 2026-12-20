@@ -1,0 +1,8 @@
+{
+  "name": "@vaelworks/todo-cli",
+  "version": "0.1.0",
+  "exports": {
+    ".": "./main.ts",
+    "./store": "./store.ts"
+  }
+}

@@ -1,11 +1,12 @@
 import { badRequest, html, notFound, redirect, type ServeMux } from "vael:http";
-import type { TodoFilter } from "../../shared/schema.ts";
+import type { TodoFilter } from "@vaelworks/shared/schema";
 import {
   errorMessage,
   parseTodoFilter,
+  parseUuid,
   validateTodoNote,
   validateTodoTitle,
-} from "../../shared/validation.ts";
+} from "@vaelworks/shared/validation";
 import { type AppContext, resolveUser } from "../context.ts";
 import {
   clearFlashCookie,
@@ -86,7 +87,12 @@ export function registerTodoRoutes(router: ServeMux, ctx: AppContext): void {
     if (!user) {
       return redirect("/signin", 303);
     }
-    const id = req.param("id") ?? "";
+    let id: string;
+    try {
+      id = parseUuid(req.param("id") ?? "");
+    } catch (err) {
+      throw badRequest(errorMessage(err), "INVALID_ID");
+    }
     const updated = await ctx.store.todos.toggle(user.id, id);
     if (!updated) {
       throw notFound("todo not found", "TODO_NOT_FOUND");
@@ -105,7 +111,12 @@ export function registerTodoRoutes(router: ServeMux, ctx: AppContext): void {
     if (!user) {
       return redirect("/signin", 303);
     }
-    const id = req.param("id") ?? "";
+    let id: string;
+    try {
+      id = parseUuid(req.param("id") ?? "");
+    } catch (err) {
+      throw badRequest(errorMessage(err), "INVALID_ID");
+    }
     const deleted = await ctx.store.todos.delete(user.id, id);
     if (!deleted) {
       throw notFound("todo not found", "TODO_NOT_FOUND");

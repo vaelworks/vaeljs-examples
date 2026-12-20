@@ -2,8 +2,8 @@ import { red } from "vael:ansi";
 import { dirname, resolve } from "vael:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { loadAppConfig } from "../shared/env.ts";
-import { errorMessage } from "../shared/validation.ts";
+import { loadAppConfig } from "@vaelworks/shared/env";
+import { errorMessage } from "@vaelworks/shared/validation";
 import { parseArgs, printHelp } from "./args.ts";
 import { runApiCommand } from "./commands/api.ts";
 import { runLocalCommand } from "./commands/local.ts";
@@ -15,7 +15,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     return 0;
   }
 
-  const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+  const projectRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
   const config = loadAppConfig(projectRoot, {
     dbPath: typeof parsed.flags.db === "string" ? parsed.flags.db : undefined,
     sessionPath:

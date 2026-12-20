@@ -3,13 +3,13 @@ import type { LogEntry } from "vael:http";
 import { dirname, join } from "vael:path";
 import test from "vael:test";
 import { fileURLToPath } from "node:url";
-import { deriveEncryptionKey, ENCRYPTED_PREFIX } from "../shared/crypto.ts";
-import type { Todo, User } from "../shared/schema.ts";
-import { createApp } from "../web/app.ts";
-import { openAppDb, WebStore } from "../web/db/index.ts";
+import { deriveEncryptionKey, ENCRYPTED_PREFIX } from "@vaelworks/shared/crypto";
+import type { Todo, User } from "@vaelworks/shared/schema";
+import { createApp } from "@vaelworks/todo-web";
+import { openAppDb, WebStore } from "@vaelworks/todo-web/db";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const STATIC_DIR = join(dirname(HERE), "web", "public");
+const STATIC_DIR = join(dirname(HERE), "packages", "web", "public");
 const JWT_SECRET = "test-web-jwt-secret-at-least-32-bytes!";
 const ENC_KEY = deriveEncryptionKey("test-web-encryption-key-secret");
 
@@ -230,7 +230,26 @@ test("JSON API: Bearer JWT auth, CRUD todos, change-password, and signout revoca
       }),
     });
     assert.strictEquals(signin.status, 200);
-    assert.ok(signin.json<{ token: string }>().token.length > 0);
+    const freshToken = signin.json<{ token: string }>().token;
+    assert.ok(freshToken.length > 0);
+
+    // Malformed UUID path parameter is rejected with 400 before hitting SQLite
+    const badId = await app.router.fetch("/api/todos/not-a-valid-uuid", {
+      method: "DELETE",
+      headers: { authorization: `Bearer ${freshToken}` },
+    });
+    assert.strictEquals(badId.status, 400);
+
+    // Bidi spoofing character in todo title is rejected with 400
+    const badTitle = await app.router.fetch("/api/todos", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${freshToken}`,
+      },
+      body: JSON.stringify({ title: "Spoofed \u202e title" }),
+    });
+    assert.strictEquals(badTitle.status, 400);
   } finally {
     await db.close();
   }

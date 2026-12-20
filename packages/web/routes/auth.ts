@@ -1,9 +1,10 @@
 import { html, redirect, type ServeMux } from "vael:http";
 import {
   errorMessage,
+  validateOptionalEmail,
   validatePassword,
   validateUsername,
-} from "../../shared/validation.ts";
+} from "@vaelworks/shared/validation";
 import {
   type AppContext,
   issueUserToken,
@@ -47,7 +48,7 @@ export function registerAuthRoutes(router: ServeMux, ctx: AppContext): void {
     try {
       const username = validateUsername(rawUsername);
       const password = validatePassword(rawPassword);
-      const email = rawEmail.trim() === "" ? null : rawEmail.trim();
+      const email = validateOptionalEmail(rawEmail);
       const user = await ctx.store.users.register(username, password, email);
       if (!user) {
         return html(

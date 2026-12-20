@@ -2,8 +2,8 @@ import assert from "vael:assert";
 import { mkdtempSync, rmSync } from "vael:fs";
 import { join } from "vael:path";
 import test from "vael:test";
-import { CliStore } from "../cli/store.ts";
-import { deriveEncryptionKey, ENCRYPTED_PREFIX } from "../shared/crypto.ts";
+import { deriveEncryptionKey, ENCRYPTED_PREFIX } from "@vaelworks/shared/crypto";
+import { CliStore } from "@vaelworks/todo-cli/store";
 
 test("CliStore (node:sqlite) auth, encrypted notes, password change, and token revocation", () => {
   const tmpDir = mkdtempSync({ prefix: "vael-cli-test-" });

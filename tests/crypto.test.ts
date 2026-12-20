@@ -10,7 +10,7 @@ import {
   hashPasswordSync,
   verifyPasswordAsync,
   verifyPasswordSync,
-} from "../shared/crypto.ts";
+} from "@vaelworks/shared/crypto";
 
 test("encryptField / decryptField round-trips with NEO1 AES-256-GCM and AAD", () => {
   const key = deriveEncryptionKey("test-passphrase-for-vaeljs-examples");

@@ -2,12 +2,12 @@ import { serve, type Server } from "vael:http";
 import { dirname, join } from "vael:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { loadAppConfig } from "../shared/env.ts";
+import { loadAppConfig } from "@vaelworks/shared/env";
 import { createApp } from "./app.ts";
 import { openAppDb, WebStore } from "./db/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const projectRoot = dirname(here);
+const projectRoot = dirname(dirname(here));
 const config = loadAppConfig(projectRoot);
 
 const db = await openAppDb(config.dbPath);

@@ -1,12 +1,12 @@
 import type { Database } from "vael:db";
 import { v7 } from "vael:uuid";
-import { decryptField, encryptField } from "../../shared/crypto.ts";
+import { decryptField, encryptField } from "@vaelworks/shared/crypto";
 import {
   type Todo,
   type TodoFilter,
   todoNoteAad,
   type TodoPatch,
-} from "../../shared/schema.ts";
+} from "@vaelworks/shared/schema";
 
 function rowToTodo(
   row: Record<string, unknown>,

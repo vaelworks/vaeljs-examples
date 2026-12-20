@@ -6,7 +6,7 @@ import {
   encryptField,
   hashPasswordSync,
   verifyPasswordSync,
-} from "../shared/crypto.ts";
+} from "@vaelworks/shared/crypto";
 import {
   SCHEMA_STATEMENTS,
   type Todo,
@@ -15,7 +15,7 @@ import {
   type User,
   userEmailAad,
   type UserWithHash,
-} from "../shared/schema.ts";
+} from "@vaelworks/shared/schema";
 
 export interface RawEncryptedRow {
   id: string;

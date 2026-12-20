@@ -1,5 +1,5 @@
 import { cyan, dim, green, yellow } from "vael:ansi";
-import type { Todo } from "../shared/schema.ts";
+import type { Todo } from "@vaelworks/shared/schema";
 
 export function formatTodo(todo: Todo, showNotes: boolean): string {
   const mark = todo.done ? green("[x]") : yellow("[ ]");

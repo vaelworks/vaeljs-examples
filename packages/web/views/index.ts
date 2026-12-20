@@ -2,7 +2,7 @@ import { readTextFileSync } from "vael:fs";
 import { dirname, join } from "vael:path";
 import { createTemplateSet, type TemplateSet } from "vael:template";
 import { fileURLToPath } from "node:url";
-import type { Todo, TodoFilter, User } from "../../shared/schema.ts";
+import type { Todo, TodoFilter, User } from "@vaelworks/shared/schema";
 
 const VIEWS_DIR = dirname(fileURLToPath(import.meta.url));
 

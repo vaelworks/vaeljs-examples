@@ -5,12 +5,12 @@ import {
   encryptField,
   hashPasswordAsync,
   verifyPasswordAsync,
-} from "../../shared/crypto.ts";
+} from "@vaelworks/shared/crypto";
 import {
   type User,
   userEmailAad,
   type UserWithHash,
-} from "../../shared/schema.ts";
+} from "@vaelworks/shared/schema";
 
 function rowToUserWithHash(
   row: Record<string, unknown>,

@@ -1,0 +1,12 @@
+{
+  "name": "@vaelworks/shared",
+  "version": "0.1.0",
+  "exports": {
+    ".": "./mod.ts",
+    "./crypto": "./crypto.ts",
+    "./env": "./env.ts",
+    "./jwt": "./jwt.ts",
+    "./schema": "./schema.ts",
+    "./validation": "./validation/index.ts"
+  }
+}
