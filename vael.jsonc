@@ -1,0 +1,16 @@
+{
+  // VaelJS Examples — Go-style Todo Web App (vjs) + Companion CLI (vjs & vjs-lite)
+  "name": "@vaelworks/vaeljs-examples",
+  "version": "0.1.0",
+  "imports": {
+    "jose": "npm:jose@^6"
+  },
+  "tasks": {
+    "web": "vjs ./web/main.ts",
+    "cli": "vjs ./cli/main.ts",
+    "cli:lite": "vjs-lite ./cli/main.ts",
+    "test": "vjs test \"tests/*.test.ts\"",
+    "test:lite": "vjs-lite test \"tests/crypto.test.ts\" \"tests/jwt.test.ts\" \"tests/cli.test.ts\"",
+    "types": "vjs types --out-dir ./types"
+  }
+}

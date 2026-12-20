@@ -1,0 +1,13 @@
+# Runtime data & local secrets
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.env
+.env.local
+.vael-todo-session.json
+
+# Generated editor types (regenerate with `vjs tasks types`)
+types/
