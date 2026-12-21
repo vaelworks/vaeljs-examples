@@ -13,7 +13,7 @@ A [**VaelJS**](https://github.com/vaelworks/vaeljs) workspace (`vael.jsonc` `wor
    - **JWT (`jwt.ts`)** using `npm:jose` (`jose` pinned in `vael.lock`), working on both `vjs` and `vjs-lite`
 2. **Go-style Todo Web App (`packages/web` -> `@vaelworks/todo-web`)** — runs on `vjs` with zero web frameworks:
    - `vael:http` (`ServeMux`, middleware, static files, cookies, zero-socket `.fetch()` testing)
-   - `vael:db` (`openSqlite`) for SQLite persistence
+   - `vael:db` (`openSqlite`) + `vael:db/migrate` (`up`, `down`, `plan`, `status`, and `vjs db migrate`) for SQLite persistence and versioned SQL migrations
    - `vael:template` (Go `text/template` + Sprig + `htmlEscape: true`) loading separate `.html` views from `packages/web/views/`
    - Full auth lifecycle: **register**, **sign in**, **sign out** (revokes JWT via `token_version`), and **change password** (rotates JWT and invalidates prior sessions)
 3. **Companion Todo CLI (`packages/cli` -> `@vaelworks/todo-cli`)** — runs identically on **both `vjs` (V8) and `vjs-lite` (QuickJS)**:
@@ -28,6 +28,19 @@ Install `vjs` and `vjs-lite` (see [vaeljs.com](https://vaeljs.com/getting-starte
 ```sh
 vjs install
 ```
+
+## Database Migrations (`vjs db migrate`)
+
+The root `vael.jsonc` configures `"db"` (`./todo.db`, `./migrations`, module `"todo"`, `managedObjects: ["users", "todos"]`), so VaelJS's built-in migration CLI works directly:
+
+```sh
+vjs db migrate status   # or: vjs tasks db:status
+vjs db migrate plan     # or: vjs tasks db:plan
+vjs db migrate up       # or: vjs tasks db:up
+vjs db migrate down     # or: vjs tasks db:down
+```
+
+The web app also calls `up(db, MIGRATIONS_DIR, MIGRATION_OPTIONS)` from `vael:db/migrate` automatically on startup.
 
 ## Run the Web App (`vjs`)
 
@@ -86,8 +99,11 @@ vjs tasks test:lite
 ## Workspace Layout
 
 ```text
-vael.jsonc                        # Workspace root ("workspaces": ["packages/*"]), tasks, npm:jose
+vael.jsonc                        # Workspace root ("workspaces": ["packages/*"], "db", tasks, npm:jose)
 vael.lock                         # Pinned lockfile for jose
+migrations/
+  0001_init.up.sql                # Reversible SQL migration (users + todos tables & index)
+  0001_init.down.sql
 packages/
   shared/                         # @vaelworks/shared
     vael.jsonc                    # Subpath exports (./crypto, ./env, ./jwt, ./schema, ./validation)

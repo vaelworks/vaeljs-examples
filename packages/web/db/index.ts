@@ -1,8 +1,22 @@
 import { type Database, openSqlite } from "vael:db";
+import { up } from "vael:db/migrate";
+import { dirname, join } from "vael:path";
+import { fileURLToPath } from "node:url";
 import { DEFAULT_BCRYPT_COST } from "@vaelworks/shared/crypto";
-import { SCHEMA_STATEMENTS } from "@vaelworks/shared/schema";
 import { TodoRepository } from "./todos.ts";
 import { UserRepository } from "./users.ts";
+
+const WORKSPACE_ROOT = dirname(
+  dirname(dirname(dirname(fileURLToPath(import.meta.url)))),
+);
+
+/** Default path to the workspace's `migrations/` directory. */
+export const MIGRATIONS_DIR = join(WORKSPACE_ROOT, "migrations");
+
+export const MIGRATION_OPTIONS = {
+  module: "todo",
+  managedObjects: ["users", "todos"],
+} as const;
 
 export interface WebStoreOptions {
   db: Database;
@@ -10,19 +24,23 @@ export interface WebStoreOptions {
   bcryptCost?: number;
 }
 
-/** Initialize tables and indexes on `db`. */
-export async function initSchema(db: Database): Promise<void> {
+/** Enable foreign keys and apply pending SQL migrations via `vael:db/migrate`. */
+export async function initSchema(
+  db: Database,
+  migrationsDir: string = MIGRATIONS_DIR,
+): Promise<void> {
   await db.execute("PRAGMA foreign_keys = ON");
-  for (const sql of SCHEMA_STATEMENTS) {
-    await db.execute(sql);
-  }
+  await up(db, migrationsDir, MIGRATION_OPTIONS);
 }
 
-/** Open a SQLite database via `vael:db` and ensure the schema exists. */
-export async function openAppDb(database = "./todo.db"): Promise<Database> {
+/** Open a SQLite database via `vael:db` and apply pending migrations. */
+export async function openAppDb(
+  database = "./todo.db",
+  migrationsDir: string = MIGRATIONS_DIR,
+): Promise<Database> {
   const db = await openSqlite(database);
   try {
-    await initSchema(db);
+    await initSchema(db, migrationsDir);
     return db;
   } catch (err) {
     await db.close();

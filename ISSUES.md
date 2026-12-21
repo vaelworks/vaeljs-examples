@@ -13,7 +13,7 @@ Tracking list of gaps, security hardenings, and VaelJS runtime friction points d
 
 ## Built-in Feature Coverage & Architecture
 
-- [ ] **SQL migrations via `vael:db/migrate`**: Replace inline `CREATE TABLE IF NOT EXISTS` bootstrap with versioned `.sql` migration files run via `vael:db/migrate` and `vjs db migrate`.
+- [x] **SQL migrations via `vael:db/migrate`**: Added `migrations/0001_init.{up,down}.sql`, `"db"` config in `vael.jsonc`, `vael:db/migrate` startup integration, and `vjs db migrate` tasks.
 - [ ] **Structured logging via `vael:log`**: Replace `console.log` in `packages/web/main.ts` with `vael:log` (demonstrating built-in secret redaction and structured request logging).
 - [ ] **Use `node:util` `parseArgs` (or a `vael:*` arg parser when available)** instead of the custom flag loop in `packages/cli/args.ts`, and add unit tests for CLI argument parsing and `--api` mode.
 - [ ] **GitHub Actions CI**: Add `.github/workflows/ci.yml` to install `vjs` and `vjs-lite` and run `vjs tasks test` and `vjs tasks test:lite` on every push/PR.

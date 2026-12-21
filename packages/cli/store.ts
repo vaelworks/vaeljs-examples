@@ -1,5 +1,8 @@
 import { DatabaseSync, type Row } from "node:sqlite";
+import { readTextFileSync } from "vael:fs";
+import { dirname, join } from "vael:path";
 import { v7 } from "vael:uuid";
+import { fileURLToPath } from "node:url";
 import {
   decryptField,
   DEFAULT_BCRYPT_COST,
@@ -8,7 +11,6 @@ import {
   verifyPasswordSync,
 } from "@vaelworks/shared/crypto";
 import {
-  SCHEMA_STATEMENTS,
   type Todo,
   type TodoFilter,
   todoNoteAad,
@@ -16,6 +18,15 @@ import {
   userEmailAad,
   type UserWithHash,
 } from "@vaelworks/shared/schema";
+
+const WORKSPACE_ROOT = dirname(
+  dirname(dirname(fileURLToPath(import.meta.url))),
+);
+const INIT_MIGRATION_SQL_PATH = join(
+  WORKSPACE_ROOT,
+  "migrations",
+  "0001_init.up.sql",
+);
 
 export interface RawEncryptedRow {
   id: string;
@@ -91,8 +102,13 @@ export class CliStore {
     this.encryptionKey = options.encryptionKey;
     this.bcryptCost = options.bcryptCost ?? DEFAULT_BCRYPT_COST;
     this.db.exec("PRAGMA foreign_keys = ON");
-    for (const sql of SCHEMA_STATEMENTS) {
-      this.db.exec(sql);
+    const hasUsersTable = this.db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'",
+      )
+      .get();
+    if (!hasUsersTable) {
+      this.db.exec(readTextFileSync(INIT_MIGRATION_SQL_PATH));
     }
   }
 

@@ -1,4 +1,6 @@
 import assert from "vael:assert";
+import { openSqlite } from "vael:db";
+import { down, plan, status, up } from "vael:db/migrate";
 import type { LogEntry } from "vael:http";
 import { dirname, join } from "vael:path";
 import test from "vael:test";
@@ -6,7 +8,12 @@ import { fileURLToPath } from "node:url";
 import { deriveEncryptionKey, ENCRYPTED_PREFIX } from "@vaelworks/shared/crypto";
 import type { Todo, User } from "@vaelworks/shared/schema";
 import { createApp } from "@vaelworks/todo-web";
-import { openAppDb, WebStore } from "@vaelworks/todo-web/db";
+import {
+  MIGRATION_OPTIONS,
+  MIGRATIONS_DIR,
+  openAppDb,
+  WebStore,
+} from "@vaelworks/todo-web/db";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR = join(dirname(HERE), "packages", "web", "public");
@@ -34,6 +41,36 @@ function cookieHeaderFromSetCookies(res: { headerValues(name: string): string[] 
     .filter((pair) => pair.length > 0)
     .join("; ");
 }
+
+test("vael:db/migrate lifecycle: status -> plan -> up -> down -> up", async () => {
+  const db = await openSqlite(":memory:");
+  try {
+    const before = await status(db, MIGRATIONS_DIR, MIGRATION_OPTIONS);
+    assert.strictEquals(before.applied.length, 0);
+    assert.strictEquals(before.pending.length, 1);
+
+    const dryRun = await plan(db, MIGRATIONS_DIR, MIGRATION_OPTIONS);
+    assert.strictEquals(dryRun.steps.length, 1);
+
+    const applied = await up(db, MIGRATIONS_DIR, MIGRATION_OPTIONS);
+    assert.strictEquals(applied.applied.length, 1);
+
+    const afterUp = await status(db, MIGRATIONS_DIR, MIGRATION_OPTIONS);
+    assert.strictEquals(afterUp.applied.length, 1);
+    assert.strictEquals(afterUp.pending.length, 0);
+
+    const rolledBack = await down(db, MIGRATIONS_DIR, MIGRATION_OPTIONS);
+    assert.strictEquals(rolledBack.direction, "down");
+    assert.strictEquals(rolledBack.applied.length, 1);
+    assert.strictEquals(rolledBack.currentVersion, null);
+
+    const afterDown = await status(db, MIGRATIONS_DIR, MIGRATION_OPTIONS);
+    assert.strictEquals(afterDown.applied.length, 0);
+    assert.strictEquals(afterDown.pending.length, 1);
+  } finally {
+    await db.close();
+  }
+});
 
 test("SSR flow: register, create todo with encrypted note, change password, sign out", async () => {
   const { db, app } = await setupApp();
