@@ -9,11 +9,12 @@ A [**VaelJS**](https://github.com/vaelworks/vaeljs) workspace (`vael.jsonc` `wor
      - Custom zero-copy `CharSlice.slice()` email parser (local part, DNS domain labels, TLD)
      - Password validator enforcing bcrypt's exact 72-byte UTF-8 ceiling so passwords are never silently truncated
      - Strict canonical UUID / UUID-prefix parsers rejecting malformed path/CLI IDs before touching SQLite
+   - **Layered configuration (`env.ts`)** using `vael:config` (`map`, optional `jsoncFile`, optional `dotenvFile`, and allowlisted `env`), with automatic `SecretValue` redaction (`"[REDACTED]"`) and `explain()` provenance — works identically on `vjs` and `vjs-lite`
    - **Built-in cryptography (`crypto.ts`)** using `vael:crypto`: `bcryptHash`/`bcryptVerify` (sync & async), `blake3DeriveKey`, and NEO1 AES-256-GCM `encrypt`/`decrypt` with row-bound AAD (`user:<id>:email`, `user:<id>:todo:<id>:note`)
    - **JWT (`jwt.ts`)** using `npm:jose` (`jose` pinned in `vael.lock`), working on both `vjs` and `vjs-lite`
 2. **Go-style Todo Web App (`packages/web` -> `@vaelworks/todo-web`)** — runs on `vjs` with zero web frameworks:
    - `vael:http` (`ServeMux`, middleware, static files, cookies, zero-socket `.fetch()` testing)
-   - `vael:db` (`openSqlite`) + `vael:db/migrate` (`up`, `down`, `plan`, `status`, and `vjs db migrate`) for SQLite persistence and versioned SQL migrations
+   - `vael:db` (`openSqlite<AppDb>`, typed fluent query builder `from`/`insertInto`/`update`/`deleteFrom`, `db.sql` tagged templates) + `vael:db/migrate` (`up`, `down`, `plan`, `status`, and `vjs db migrate`) for SQLite persistence and versioned SQL migrations
    - `vael:template` (Go `text/template` + Sprig + `htmlEscape: true`) loading separate `.html` views from `packages/web/views/`
    - Full auth lifecycle: **register**, **sign in**, **sign out** (revokes JWT via `token_version`), and **change password** (rotates JWT and invalidates prior sessions)
 3. **Companion Todo CLI (`packages/cli` -> `@vaelworks/todo-cli`)** — runs identically on **both `vjs` (V8) and `vjs-lite` (QuickJS)**:
@@ -108,7 +109,7 @@ packages/
   shared/                         # @vaelworks/shared
     vael.jsonc                    # Subpath exports (./crypto, ./env, ./jwt, ./schema, ./validation)
     crypto.ts                     # vael:crypto bcrypt + BLAKE3 KDF + NEO1 AES-256-GCM
-    env.ts                        # .env loader & shared config (vael:dotenv + vael:os/env)
+    env.ts                        # Layered vael:config (defaults < config.jsonc < .env < allowlisted env) + SecretValue redaction
     jwt.ts                        # npm:jose HS256 JWT sign & verify
     schema.ts                     # Shared SQLite schema, domain types, and AAD builders
     validation/
@@ -123,9 +124,10 @@ packages/
     context.ts                    # Shared AppContext + JWT user resolution helpers
     cookies.ts                    # Signed flash cookie & HttpOnly JWT cookie helpers
     db/
-      index.ts                    # vael:db openSqlite + WebStore facade
-      users.ts                    # User repository
-      todos.ts                    # Todo repository
+      index.ts                    # vael:db openSqlite<AppDb> + vael:db/migrate + WebStore facade
+      types.ts                    # Typed AppDb / UserRow / TodoRow definitions
+      users.ts                    # User repository (fluent query builder + db.sql)
+      todos.ts                    # Todo repository (fluent query builder)
     routes/
       auth.ts                     # SSR routes: /register, /signin, /signout, /account/password
       todos.ts                    # SSR routes: /, /todos, /todos/{id}/toggle, /todos/{id}/delete
@@ -145,6 +147,7 @@ packages/
       local.ts                    # Direct SQLite command handlers
       api.ts                      # Remote HTTP API command handlers (fetch + Bearer JWT)
 tests/
+  config.test.ts                  # vael:config layering, allowlist & redaction tests (vjs & vjs-lite)
   crypto.test.ts                  # vael:crypto tests (vjs & vjs-lite)
   jwt.test.ts                     # npm:jose JWT tests (vjs & vjs-lite)
   validation.test.ts              # Security-by-example parser tests (vjs & vjs-lite)

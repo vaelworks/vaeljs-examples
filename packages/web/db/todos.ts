@@ -7,23 +7,17 @@ import {
   todoNoteAad,
   type TodoPatch,
 } from "@vaelworks/shared/schema";
+import type { AppDb, TodoRow } from "./types.ts";
 
-function rowToTodo(
-  row: Record<string, unknown>,
-  encryptionKey: Uint8Array,
-): Todo {
+function rowToTodo(row: TodoRow, encryptionKey: Uint8Array): Todo {
   const id = String(row.id);
   const userId = String(row.user_id);
-  const encryptedNote =
-    row.encrypted_note === null || row.encrypted_note === undefined
-      ? null
-      : String(row.encrypted_note);
   return {
     id,
     userId,
     title: String(row.title),
-    note: encryptedNote
-      ? decryptField(encryptionKey, encryptedNote, todoNoteAad(userId, id))
+    note: row.encrypted_note
+      ? decryptField(encryptionKey, String(row.encrypted_note), todoNoteAad(userId, id))
       : null,
     done: Boolean(Number(row.done)),
     createdAt: String(row.created_at),
@@ -31,44 +25,53 @@ function rowToTodo(
   };
 }
 
-/** Async todo repository backed by `vael:db` + AES-256-GCM note encryption. */
+/** Async todo repository using `vael:db`'s typed fluent query builder + AES-256-GCM note encryption. */
 export class TodoRepository {
-  readonly db: Database;
+  readonly db: Database<AppDb>;
   readonly encryptionKey: Uint8Array;
 
-  constructor(db: Database, encryptionKey: Uint8Array) {
+  constructor(db: Database<AppDb>, encryptionKey: Uint8Array) {
     this.db = db;
     this.encryptionKey = encryptionKey;
   }
 
   async list(userId: string, filter: TodoFilter = "all"): Promise<Todo[]> {
+    let query = this.db
+      .from("todos")
+      .select(
+        "id",
+        "user_id",
+        "title",
+        "encrypted_note",
+        "done",
+        "created_at",
+        "updated_at",
+      )
+      .where("user_id", userId);
+
     if (filter === "open" || filter === "done") {
-      const rows = await this.db.query(
-        `SELECT id, user_id, title, encrypted_note, done, created_at, updated_at
-           FROM todos
-          WHERE user_id = ? AND done = ?
-          ORDER BY created_at DESC, id DESC`,
-        [userId, filter === "done" ? 1 : 0],
-      );
-      return rows.map((row) => rowToTodo(row, this.encryptionKey));
+      query = query.where("done", filter === "done" ? 1 : 0);
     }
-    const rows = await this.db.query(
-      `SELECT id, user_id, title, encrypted_note, done, created_at, updated_at
-         FROM todos
-        WHERE user_id = ?
-        ORDER BY created_at DESC, id DESC`,
-      [userId],
-    );
+
+    const rows = await query.orderDesc("created_at").orderDesc("id").all();
     return rows.map((row) => rowToTodo(row, this.encryptionKey));
   }
 
   async get(userId: string, todoId: string): Promise<Todo | null> {
-    const row = await this.db.queryOne(
-      `SELECT id, user_id, title, encrypted_note, done, created_at, updated_at
-         FROM todos
-        WHERE id = ? AND user_id = ?`,
-      [todoId, userId],
-    );
+    const row = await this.db
+      .from("todos")
+      .select(
+        "id",
+        "user_id",
+        "title",
+        "encrypted_note",
+        "done",
+        "created_at",
+        "updated_at",
+      )
+      .where("id", todoId)
+      .where("user_id", userId)
+      .first();
     return row ? rowToTodo(row, this.encryptionKey) : null;
   }
 
@@ -84,18 +87,18 @@ export class TodoRepository {
         ? encryptField(this.encryptionKey, note, todoNoteAad(userId, id))
         : null;
 
-    await this.db.execute(
-      `INSERT INTO todos (id, user_id, title, encrypted_note, done, created_at, updated_at)
-       VALUES (@id, @user_id, @title, @encrypted_note, 0, @created_at, @updated_at)`,
-      {
+    await this.db
+      .insertInto("todos")
+      .values({
         id,
         user_id: userId,
         title,
         encrypted_note: encryptedNote,
+        done: 0,
         created_at: now,
         updated_at: now,
-      },
-    );
+      })
+      .execute();
 
     return {
       id,
@@ -114,12 +117,20 @@ export class TodoRepository {
     patch: TodoPatch,
   ): Promise<Todo | null> {
     return this.db.transaction(async (tx) => {
-      const row = await tx.queryOne(
-        `SELECT id, user_id, title, encrypted_note, done, created_at, updated_at
-           FROM todos
-          WHERE id = ? AND user_id = ?`,
-        [todoId, userId],
-      );
+      const row = await tx
+        .from("todos")
+        .select(
+          "id",
+          "user_id",
+          "title",
+          "encrypted_note",
+          "done",
+          "created_at",
+          "updated_at",
+        )
+        .where("id", todoId)
+        .where("user_id", userId)
+        .first();
       if (!row) {
         return null;
       }
@@ -133,22 +144,15 @@ export class TodoRepository {
           ? encryptField(this.encryptionKey, nextNote, todoNoteAad(userId, todoId))
           : null;
 
-      await tx.execute(
-        `UPDATE todos
-            SET title = @title,
-                encrypted_note = @encrypted_note,
-                done = @done,
-                updated_at = @updated_at
-          WHERE id = @id AND user_id = @user_id`,
-        {
-          id: todoId,
-          user_id: userId,
-          title: nextTitle,
-          encrypted_note: encryptedNote,
-          done: nextDone ? 1 : 0,
-          updated_at: now,
-        },
-      );
+      await tx
+        .update("todos")
+        .set("title", nextTitle)
+        .set("encrypted_note", encryptedNote)
+        .set("done", nextDone ? 1 : 0)
+        .set("updated_at", now)
+        .where("id", todoId)
+        .where("user_id", userId)
+        .execute();
 
       return {
         ...existing,
@@ -169,10 +173,11 @@ export class TodoRepository {
   }
 
   async delete(userId: string, todoId: string): Promise<boolean> {
-    const result = await this.db.execute(
-      "DELETE FROM todos WHERE id = ? AND user_id = ?",
-      [todoId, userId],
-    );
+    const result = await this.db
+      .deleteFrom("todos")
+      .where("id", todoId)
+      .where("user_id", userId)
+      .execute();
     return result.rowsAffected > 0;
   }
 }

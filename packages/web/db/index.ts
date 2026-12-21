@@ -4,7 +4,10 @@ import { dirname, join } from "vael:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_BCRYPT_COST } from "@vaelworks/shared/crypto";
 import { TodoRepository } from "./todos.ts";
+import type { AppDb } from "./types.ts";
 import { UserRepository } from "./users.ts";
+
+export type { AppDb, TodoRow, UserRow } from "./types.ts";
 
 const WORKSPACE_ROOT = dirname(
   dirname(dirname(dirname(fileURLToPath(import.meta.url)))),
@@ -19,26 +22,26 @@ export const MIGRATION_OPTIONS = {
 } as const;
 
 export interface WebStoreOptions {
-  db: Database;
+  db: Database<AppDb>;
   encryptionKey: Uint8Array;
   bcryptCost?: number;
 }
 
 /** Enable foreign keys and apply pending SQL migrations via `vael:db/migrate`. */
 export async function initSchema(
-  db: Database,
+  db: Database<AppDb>,
   migrationsDir: string = MIGRATIONS_DIR,
 ): Promise<void> {
   await db.execute("PRAGMA foreign_keys = ON");
   await up(db, migrationsDir, MIGRATION_OPTIONS);
 }
 
-/** Open a SQLite database via `vael:db` and apply pending migrations. */
+/** Open a typed SQLite database via `vael:db` and apply pending migrations. */
 export async function openAppDb(
   database = "./todo.db",
   migrationsDir: string = MIGRATIONS_DIR,
-): Promise<Database> {
-  const db = await openSqlite(database);
+): Promise<Database<AppDb>> {
+  const db = await openSqlite<AppDb>(database);
   try {
     await initSchema(db, migrationsDir);
     return db;
@@ -50,7 +53,7 @@ export async function openAppDb(
 
 /** Grouped async repositories for the web app. */
 export class WebStore {
-  readonly db: Database;
+  readonly db: Database<AppDb>;
   readonly users: UserRepository;
   readonly todos: TodoRepository;
 

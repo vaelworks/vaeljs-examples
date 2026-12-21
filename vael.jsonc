@@ -22,7 +22,7 @@
     "db:up": "vjs db migrate up",
     "db:down": "vjs db migrate down",
     "test": "vjs test \"tests/*.test.ts\"",
-    "test:lite": "vjs-lite test \"tests/crypto.test.ts\" \"tests/jwt.test.ts\" \"tests/validation.test.ts\" \"tests/cli.test.ts\"",
+    "test:lite": "vjs-lite test \"tests/config.test.ts\" \"tests/crypto.test.ts\" \"tests/jwt.test.ts\" \"tests/validation.test.ts\" \"tests/cli.test.ts\"",
     "types": "vjs types --out-dir ./types"
   }
 }

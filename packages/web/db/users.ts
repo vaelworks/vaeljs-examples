@@ -11,22 +11,15 @@ import {
   userEmailAad,
   type UserWithHash,
 } from "@vaelworks/shared/schema";
+import type { AppDb, UserRow } from "./types.ts";
 
-function rowToUserWithHash(
-  row: Record<string, unknown>,
-  encryptionKey: Uint8Array,
-): UserWithHash {
-  const id = String(row.id);
-  const encryptedEmail =
-    row.encrypted_email === null || row.encrypted_email === undefined
-      ? null
-      : String(row.encrypted_email);
+function rowToUserWithHash(row: UserRow, encryptionKey: Uint8Array): UserWithHash {
   return {
-    id,
+    id: String(row.id),
     username: String(row.username),
     passwordHash: String(row.password_hash),
-    email: encryptedEmail
-      ? decryptField(encryptionKey, encryptedEmail, userEmailAad(id))
+    email: row.encrypted_email
+      ? decryptField(encryptionKey, String(row.encrypted_email), userEmailAad(String(row.id)))
       : null,
     tokenVersion: Number(row.token_version),
     createdAt: String(row.created_at),
@@ -39,31 +32,49 @@ function stripPasswordHash(user: UserWithHash): User {
   return safe;
 }
 
-/** Async user repository backed by `vael:db` + `vael:crypto`. */
+/** Async user repository using `vael:db`'s typed fluent query builder + `vael:crypto`. */
 export class UserRepository {
-  readonly db: Database;
+  readonly db: Database<AppDb>;
   readonly encryptionKey: Uint8Array;
   readonly bcryptCost: number;
 
-  constructor(db: Database, encryptionKey: Uint8Array, bcryptCost: number) {
+  constructor(db: Database<AppDb>, encryptionKey: Uint8Array, bcryptCost: number) {
     this.db = db;
     this.encryptionKey = encryptionKey;
     this.bcryptCost = bcryptCost;
   }
 
   async findById(id: string): Promise<User | null> {
-    const row = await this.db.queryOne(
-      "SELECT id, username, password_hash, encrypted_email, token_version, created_at, updated_at FROM users WHERE id = ?",
-      [id],
-    );
+    const row = await this.db
+      .from("users")
+      .select(
+        "id",
+        "username",
+        "password_hash",
+        "encrypted_email",
+        "token_version",
+        "created_at",
+        "updated_at",
+      )
+      .where("id", id)
+      .first();
     return row ? stripPasswordHash(rowToUserWithHash(row, this.encryptionKey)) : null;
   }
 
   async findByUsername(username: string): Promise<UserWithHash | null> {
-    const row = await this.db.queryOne(
-      "SELECT id, username, password_hash, encrypted_email, token_version, created_at, updated_at FROM users WHERE username = ?",
-      [username],
-    );
+    const row = await this.db
+      .from("users")
+      .select(
+        "id",
+        "username",
+        "password_hash",
+        "encrypted_email",
+        "token_version",
+        "created_at",
+        "updated_at",
+      )
+      .where("username", username)
+      .first();
     return row ? rowToUserWithHash(row, this.encryptionKey) : null;
   }
 
@@ -84,18 +95,18 @@ export class UserRepository {
       ? encryptField(this.encryptionKey, cleanEmail, userEmailAad(id))
       : null;
 
-    await this.db.execute(
-      `INSERT INTO users (id, username, password_hash, encrypted_email, token_version, created_at, updated_at)
-       VALUES (@id, @username, @password_hash, @encrypted_email, 1, @created_at, @updated_at)`,
-      {
+    await this.db
+      .insertInto("users")
+      .values({
         id,
         username,
         password_hash: passwordHash,
         encrypted_email: encryptedEmail,
+        token_version: 1,
         created_at: now,
         updated_at: now,
-      },
-    );
+      })
+      .execute();
 
     return {
       id,
@@ -116,20 +127,16 @@ export class UserRepository {
     return ok ? stripPasswordHash(user) : null;
   }
 
-  /** Increment `token_version` to immediately invalidate all prior JWTs. */
+  /** Increment `token_version` atomically via `db.sql` tagged template to revoke all prior JWTs. */
   async revokeTokens(userId: string): Promise<number | null> {
     const now = new Date().toISOString();
-    const res = await this.db.execute(
-      "UPDATE users SET token_version = token_version + 1, updated_at = @updated_at WHERE id = @id",
-      { id: userId, updated_at: now },
-    );
-    if (res.rowsAffected === 0) {
-      return null;
-    }
-    const row = await this.db.queryOne(
-      "SELECT token_version FROM users WHERE id = ?",
-      [userId],
-    );
+    const row = await this.db.sql<{ token_version: number }>`
+      UPDATE users
+         SET token_version = token_version + 1,
+             updated_at = ${now}
+       WHERE id = ${userId}
+      RETURNING token_version
+    `.first();
     return row ? Number(row.token_version) : null;
   }
 
@@ -138,10 +145,19 @@ export class UserRepository {
     currentPassword: string,
     newPassword: string,
   ): Promise<User | null> {
-    const row = await this.db.queryOne(
-      "SELECT id, username, password_hash, encrypted_email, token_version, created_at, updated_at FROM users WHERE id = ?",
-      [userId],
-    );
+    const row = await this.db
+      .from("users")
+      .select(
+        "id",
+        "username",
+        "password_hash",
+        "encrypted_email",
+        "token_version",
+        "created_at",
+        "updated_at",
+      )
+      .where("id", userId)
+      .first();
     if (!row) {
       return null;
     }
@@ -154,19 +170,13 @@ export class UserRepository {
     const nextVersion = existing.tokenVersion + 1;
     const now = new Date().toISOString();
 
-    await this.db.execute(
-      `UPDATE users
-          SET password_hash = @password_hash,
-              token_version = @token_version,
-              updated_at = @updated_at
-        WHERE id = @id`,
-      {
-        id: userId,
-        password_hash: nextHash,
-        token_version: nextVersion,
-        updated_at: now,
-      },
-    );
+    await this.db
+      .update("users")
+      .set("password_hash", nextHash)
+      .set("token_version", nextVersion)
+      .set("updated_at", now)
+      .where("id", userId)
+      .execute();
 
     return {
       id: existing.id,
