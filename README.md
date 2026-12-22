@@ -1,38 +1,53 @@
 # VaelJS Examples
 
-A [**VaelJS**](https://github.com/vaelworks/vaeljs) workspace (`vael.jsonc` `workspaces: ["packages/*"]`) demonstrating what is built into **`vjs`** and **`vjs-lite`**:
+A VaelJS workspace (`vael.jsonc` `workspaces: ["packages/*"]`) with a shared library, a Go-style todo web app on `vjs`, and a companion CLI that runs on both `vjs` and `vjs-lite`.
 
-1. **Shared Library (`packages/shared` -> `@vaelworks/shared`)** — imported by both `web` and `cli` via VaelJS workspace resolution:
-   - **Security-by-example input parsers (`validation/`)** built with `vael:chars`, `vael:slices`, and `vael:strings` (zero regexes, zero ReDoS):
-     - Code-point scanning over `CharSlice` / `readonlyCharSlice` rejecting NUL bytes, control chars (CRLF/log injection), lone surrogates, and Trojan Source bidirectional override characters (`U+202A..U+202E`, `U+2066..U+2069`, etc.)
-     - Custom username parser (`toLower`, ASCII-only, no consecutive dots, reserved names blocked via `vael:strings` `equalFold`)
-     - Custom zero-copy `CharSlice.slice()` email parser (local part, DNS domain labels, TLD)
-     - Password validator enforcing bcrypt's exact 72-byte UTF-8 ceiling so passwords are never silently truncated
-     - Strict canonical UUID / UUID-prefix parsers rejecting malformed path/CLI IDs before touching SQLite
-   - **Layered configuration (`env.ts`)** using `vael:config` (`map`, optional `jsoncFile`, optional `dotenvFile`, and allowlisted `env`), with automatic `SecretValue` redaction (`"[REDACTED]"`) and `explain()` provenance — works identically on `vjs` and `vjs-lite`
-   - **Built-in cryptography (`crypto.ts`)** using `vael:crypto`: `bcryptHash`/`bcryptVerify` (sync & async), `blake3DeriveKey`, and NEO1 AES-256-GCM `encrypt`/`decrypt` with row-bound AAD (`user:<id>:email`, `user:<id>:todo:<id>:note`)
-   - **JWT (`jwt.ts`)** using `npm:jose` (`jose` pinned in `vael.lock`), working on both `vjs` and `vjs-lite`
-2. **Go-style Todo Web App (`packages/web` -> `@vaelworks/todo-web`)** — runs on `vjs` with zero web frameworks:
-   - `vael:http` (`ServeMux`, middleware, static files, cookies, zero-socket `.fetch()` testing)
-   - `vael:db` (`openSqlite<AppDb>`, typed fluent query builder `from`/`insertInto`/`update`/`deleteFrom`, `db.sql` tagged templates) + `vael:db/migrate` (`up`, `down`, `plan`, `status`, and `vjs db migrate`) for SQLite persistence and versioned SQL migrations
-   - `vael:template` (Go `text/template` + Sprig + `htmlEscape: true`) loading separate `.html` views from `packages/web/views/`
-   - Full auth lifecycle: **register**, **sign in**, **sign out** (revokes JWT via `token_version`), and **change password** (rotates JWT and invalidates prior sessions)
-3. **Companion Todo CLI (`packages/cli` -> `@vaelworks/todo-cli`)** — runs identically on **both `vjs` (V8) and `vjs-lite` (QuickJS)**:
-   - Uses `node:sqlite` (`DatabaseSync`), `vael:crypto`, `vael:ansi`, `vael:fs`, `vael:os/env`, `vael:dotenv`, `vael:uuid`, and `npm:jose`
-   - Reads and writes the **same encrypted SQLite database** as the web app (or talks to the web server over HTTP via `--api <url>`)
-   - Includes `inspect-db` to display raw `neo1:b64:...` AES-256-GCM ciphertext stored in SQLite alongside decrypted plaintext
+[![Neotales](https://github.com/neotales/brand/raw/main/assets/logo.png)](https://github.com/vaelworks/vaeljs-examples)
 
-## Prerequisites
+> **Demo only, not production auth hardening.** Passwords are passed as CLI arguments (visible in shell history and process listings), `APP_SECRET` falls back to a hardcoded dev secret when unset, SSR forms rely on `SameSite=Lax` cookies with no CSRF tokens, and the CLI session file is not yet written `0600`. See [ISSUES.md](ISSUES.md) for the full list.
 
-Install `vjs` and `vjs-lite` (see [vaeljs.com](https://vaeljs.com/getting-started/installation/)), then cache the single npm dependency (`jose`):
+## Quick start
+
+Install `vjs` and `vjs-lite` (see [vaeljs.com](https://vaeljs.com/getting-started/installation/)), then cache the single npm dependency (`jose`) and create the database:
 
 ```sh
 vjs install
+vjs tasks db:up
+vjs tasks web
 ```
 
-## Database Migrations (`vjs db migrate`)
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080), register an account, and add a todo. The web app also runs migrations on startup, so `db:up` is optional if you only run the app.
 
-The root `vael.jsonc` configures `"db"` (`./todo.db`, `./migrations`, module `"todo"`, `managedObjects: ["users", "todos"]`), so VaelJS's built-in migration CLI works directly:
+## What you can do ✨
+
+**Parse input without regex.** The shared validation library (`packages/shared/validation`) scans code points with `vael:chars`, `vael:slices`, and `vael:strings`: NUL bytes, control chars (CRLF/log injection), lone surrogates, and Trojan Source bidirectional overrides are rejected. Usernames are ASCII-normalized with reserved names blocked, emails are parsed zero-copy from a `CharSlice`, and passwords enforce bcrypt's 72-byte ceiling so they are never silently truncated.
+
+**Load config in layers, with secrets redacted.** `packages/shared/env.ts` builds a `vael:config` snapshot (defaults < `config.jsonc` < `.env` < allowlisted env < CLI overrides). `APP_SECRET`, `JWT_SECRET`, and `DB_ENCRYPTION_KEY` come back as `SecretValue` handles that stringify as `"[REDACTED]"`, and `explain()` reports where each value came from. The same file runs on `vjs` and `vjs-lite`.
+
+**Encrypt fields at rest.** `packages/shared/crypto.ts` (`vael:crypto`) provides bcrypt hash/verify, BLAKE3 key derivation, and NEO1 AES-256-GCM with row-bound AAD (`user:<id>:email`, `user:<id>:todo:<id>:note`), so a leaked database row does not decrypt under a different row.
+JWT signing uses `npm:jose` (`jose` pinned in `vael.lock`) on both engines.
+
+**Run a web app with no framework.** `packages/web` uses `vael:http` (`ServeMux`, middleware, cookies, zero-socket `.fetch()` tests), `vael:db` with a typed query builder plus `vael:db/migrate`, and `vael:template` (Go `text/template` + Sprig, `htmlEscape: true`) over separate `.html` views. Register, sign in, sign out (revokes the JWT via `token_version`), and change password (rotates the JWT and invalidates prior sessions) all work over SSR pages and a JSON API (`/api/health`, `/api/auth/*`, `/api/todos/*`).
+
+**Use one CLI on both engines.** `packages/cli` runs identically on `vjs` and `vjs-lite`, reads and writes the same encrypted SQLite database as the web app (`node:sqlite`), or talks to a running server over HTTP with `--api <url>`. `inspect-db` shows the raw `neo1:b64:...` ciphertext next to the decrypted plaintext.
+
+```sh
+vjs tasks cli -- register alice password123 --email alice@example.com
+vjs tasks cli -- add "Rotate prod keys" --note "Vault path: secret/prod/db"
+vjs tasks cli -- list --show-notes
+vjs tasks cli -- inspect-db
+vjs tasks cli -- whoami
+vjs tasks cli -- passwd password123 new-password-456
+vjs tasks cli -- signout
+vjs tasks cli -- signin alice new-password-456
+vjs tasks cli:lite -- whoami
+```
+
+The `help` subcommand prints usage (`vjs tasks cli -- help`). Remember the demo caveat above: `register alice password123` puts the password in shell history and the process list.
+
+## Database migrations
+
+The root `vael.jsonc` configures `"db"` (`./todo.db`, `./migrations`, module `"todo"`, `managedObjects: ["users", "todos"]`), so the built-in migration CLI works directly:
 
 ```sh
 vjs db migrate status   # or: vjs tasks db:status
@@ -43,21 +58,40 @@ vjs db migrate down     # or: vjs tasks db:down
 
 The web app also calls `up(db, MIGRATIONS_DIR, MIGRATION_OPTIONS)` from `vael:db/migrate` automatically on startup.
 
-## Run the Web App (`vjs`)
+## Permissions
 
-```sh
-vjs tasks web
-# or directly:
-APP_SECRET="change-me-in-production-32bytes!!" PORT=8080 vjs ./packages/web/main.ts
+Both runtimes are deny-by-default. This workspace declares one scoped `permissions` block in the root `vael.jsonc`. It grants only what the examples touch:
+
+- `fs` read/list/metadata/write/remove/link under `tree:./` (sources, views, `todo.db`, the CLI session file), plus `fs` read on the cached `jose` package (`npm-tree:registry.npmjs.org/jose`)
+- `env` read for the eight app keys (`HOST`, `PORT`, `DB_PATH`, `TODO_SESSION_FILE`, `TODO_API_URL`, `APP_SECRET`, `JWT_SECRET`, `DB_ENCRYPTION_KEY`)
+- `net` listen/accept and connect on loopback (`127.0.0.1`, `localhost`, DNS for `localhost`), for the web server and the CLI `--api` mode
+- `sys` read for `resource:dirs`, `resource:cwd`, and `resource:process-args`
+- Denies that always win: the `run` and `ffi` domains, and `fs` write/remove/link under `tree:./migrations` (migrations are readable at runtime, never mutated)
+
+Member manifests (`packages/*/vael.jsonc`) declare no block, so they cannot widen the root ceiling. Deny rules in any layer veto matching allows from every layer.
+
+One runtime constraint shapes the tasks. File-backed SQLite fails closed in scoped (checked) mode on both engines and only opens on the sealed unconditional `--allow-all` fast path; any explicit manifest allow or deny entry forms a narrower layer that destroys that fast path (verified live on `0.0.0-alpha.28`). The DB-backed tasks therefore carry `--only-explicit --allow-all` inside the task command, which ignores the manifest layers for those runs:
+
+```jsonc
+"web": "vjs --only-explicit --allow-all ./packages/web/main.ts",
+"cli": "vjs --only-explicit --allow-all ./packages/cli/main.ts",
+"test": "vjs test --only-explicit --allow-all \"tests/*.test.ts\""
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080) to register, sign in, add todos with encrypted notes, change your password, and sign out.
+Plain runs with no flags still work for everything that does not open a database file, for example the lite test files that steer clear of `vael:db`:
 
-### Environment Variables
+```sh
+vjs-lite test tests/validation.test.ts tests/jwt.test.ts tests/crypto.test.ts tests/config.test.ts
+vjs-lite ./packages/cli/main.ts help
+```
+
+Use the task forms (`vjs tasks web`, `vjs tasks cli -- ...`) for anything that touches `todo.db`. They are the pasteable path and work out of the box.
+
+## Environment variables
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `HOST` | `127.0.0.1` | HTTP bind host |
+| `HOST` | `127.0.0.1` | HTTP bind host (the scoped manifest grants loopback only) |
 | `PORT` | `8080` | HTTP bind port |
 | `DB_PATH` | `./todo.db` | Shared SQLite database file |
 | `APP_SECRET` | dev default | Base secret for cookies, JWT fallback, and key derivation |
@@ -65,42 +99,17 @@ Open [http://127.0.0.1:8080](http://127.0.0.1:8080) to register, sign in, add to
 | `DB_ENCRYPTION_KEY` | `$APP_SECRET` | Passphrase derived via BLAKE3 into a 32-byte AES-256-GCM key |
 | `TODO_API_URL` | *(unset)* | Optional base URL to run the CLI in remote HTTP API mode |
 
-## Run the Companion CLI (`vjs` or `vjs-lite`)
-
-Works identically with `vjs` or `vjs-lite`:
+## Run the tests
 
 ```sh
-# Register & create todos directly in the shared encrypted SQLite database
-vjs-lite ./packages/cli/main.ts register alice password123 --email alice@example.com
-vjs-lite ./packages/cli/main.ts add "Rotate prod keys" --note "Vault path: secret/prod/db"
-vjs-lite ./packages/cli/main.ts list --show-notes
-vjs-lite ./packages/cli/main.ts inspect-db
-
-# Auth lifecycle
-vjs-lite ./packages/cli/main.ts whoami
-vjs-lite ./packages/cli/main.ts passwd password123 new-password-456
-vjs-lite ./packages/cli/main.ts signout
-vjs-lite ./packages/cli/main.ts signin alice new-password-456
-
-# Or talk to the running web app over HTTP with Bearer JWT:
-vjs-lite ./packages/cli/main.ts --api http://127.0.0.1:8080 signin alice new-password-456
-vjs-lite ./packages/cli/main.ts --api http://127.0.0.1:8080 list --show-notes
+vjs tasks test        # full suite on vjs: crypto, jwt, validation, cli, web (6 files, 14 tests)
+vjs tasks test:lite   # shared + validation + CLI suite on vjs-lite (5 files, 11 tests)
 ```
 
-## Run Tests
-
-```sh
-# Full workspace test suite on vjs (crypto, jwt, validation, cli, web)
-vjs tasks test
-
-# Shared + validation + CLI test suite on vjs-lite
-vjs tasks test:lite
-```
-
-## Workspace Layout
+## Workspace layout
 
 ```text
-vael.jsonc                        # Workspace root ("workspaces": ["packages/*"], "db", tasks, npm:jose)
+vael.jsonc                        # Workspace root: workspaces, db, permissions, tasks, npm:jose
 vael.lock                         # Pinned lockfile for jose
 migrations/
   0001_init.up.sql                # Reversible SQL migration (users + todos tables & index)
@@ -109,7 +118,7 @@ packages/
   shared/                         # @vaelworks/shared
     vael.jsonc                    # Subpath exports (./crypto, ./env, ./jwt, ./schema, ./validation)
     crypto.ts                     # vael:crypto bcrypt + BLAKE3 KDF + NEO1 AES-256-GCM
-    env.ts                        # Layered vael:config (defaults < config.jsonc < .env < allowlisted env) + SecretValue redaction
+    env.ts                        # Layered vael:config + SecretValue redaction
     jwt.ts                        # npm:jose HS256 JWT sign & verify
     schema.ts                     # Shared SQLite schema, domain types, and AAD builders
     validation/
@@ -155,6 +164,6 @@ tests/
   web.test.ts                     # End-to-end SSR + JSON API tests (vjs)
 ```
 
-## License
+## Licence
 
 [MIT](LICENSE.md)

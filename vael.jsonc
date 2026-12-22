@@ -13,16 +13,55 @@
   "imports": {
     "jose": "npm:jose@^6"
   },
+  // Workspace permissions for plain local runs (no --allow-* flags on the command line).
+  // Member manifests declare no block, so they never widen this root ceiling.
+  // Denies always win over every layer (CLI flags, env vars, this block).
+  //
+  // One runtime constraint shapes the tasks below: file-backed SQLite fails
+  // closed in checked (scoped) mode and only opens on the sealed
+  // unconditional --allow-all fast path, which any explicit manifest layer
+  // (allow or deny entries) destroys by becoming a narrower ceiling.
+  // DB-backed tasks therefore run with --only-explicit --allow-all inside
+  // the task command. Everything else (workspace imports, views, env keys,
+  // loopback listen/connect) works flag-free under this block alone;
+  // the lite test files that avoid vael:db run green with no flags at all.
+  "permissions": {
+    "allow": [
+      { "domain": "fs", "verbs": ["read", "list", "metadata"], "target": "tree:./" },
+      { "domain": "fs", "verbs": ["write", "remove", "link"], "target": "tree:./" },
+      { "domain": "fs", "verbs": ["read"], "target": "npm-tree:registry.npmjs.org/jose" },
+      { "domain": "env", "verbs": ["read"], "target": "key:HOST" },
+      { "domain": "env", "verbs": ["read"], "target": "key:PORT" },
+      { "domain": "env", "verbs": ["read"], "target": "key:DB_PATH" },
+      { "domain": "env", "verbs": ["read"], "target": "key:TODO_SESSION_FILE" },
+      { "domain": "env", "verbs": ["read"], "target": "key:TODO_API_URL" },
+      { "domain": "env", "verbs": ["read"], "target": "key:APP_SECRET" },
+      { "domain": "env", "verbs": ["read"], "target": "key:JWT_SECRET" },
+      { "domain": "env", "verbs": ["read"], "target": "key:DB_ENCRYPTION_KEY" },
+      { "domain": "net", "verbs": ["listen", "accept"], "target": "host:127.0.0.1" },
+      { "domain": "net", "verbs": ["connect"], "target": "host:127.0.0.1" },
+      { "domain": "net", "verbs": ["connect"], "target": "host:localhost" },
+      { "domain": "net", "verbs": ["dns"], "target": "name:localhost" },
+      { "domain": "sys", "verbs": ["read"], "target": "resource:dirs" },
+      { "domain": "sys", "verbs": ["read"], "target": "resource:cwd" },
+      { "domain": "sys", "verbs": ["read"], "target": "resource:process-args" }
+    ],
+    "deny": [
+      { "domain": "run" },
+      { "domain": "ffi" },
+      { "domain": "fs", "verbs": ["write", "remove", "link"], "target": "tree:./migrations" }
+    ]
+  },
   "tasks": {
-    "web": "vjs ./packages/web/main.ts",
-    "cli": "vjs ./packages/cli/main.ts",
-    "cli:lite": "vjs-lite ./packages/cli/main.ts",
+    "web": "vjs --only-explicit --allow-all ./packages/web/main.ts",
+    "cli": "vjs --only-explicit --allow-all ./packages/cli/main.ts",
+    "cli:lite": "vjs-lite --only-explicit --allow-all ./packages/cli/main.ts",
     "db:status": "vjs db migrate status",
     "db:plan": "vjs db migrate plan",
     "db:up": "vjs db migrate up",
     "db:down": "vjs db migrate down",
-    "test": "vjs test \"tests/*.test.ts\"",
-    "test:lite": "vjs-lite test \"tests/config.test.ts\" \"tests/crypto.test.ts\" \"tests/jwt.test.ts\" \"tests/validation.test.ts\" \"tests/cli.test.ts\"",
+    "test": "vjs test --only-explicit --allow-all \"tests/*.test.ts\"",
+    "test:lite": "vjs-lite test --only-explicit --allow-all \"tests/config.test.ts\" \"tests/crypto.test.ts\" \"tests/jwt.test.ts\" \"tests/validation.test.ts\" \"tests/cli.test.ts\"",
     "types": "vjs types --out-dir ./types"
   }
 }
